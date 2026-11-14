@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 const SCALE: u32 = 3;
 const WINDOW_WIDTH: u32 = (SCREEN_WIDTH as u32) * SCALE;
 const WINDOW_HEIGHT: u32 = (SCREEN_HEIGHT as u32) * SCALE;
-const FPS: f64 = 60.0;
+const FPS: f64 = 59.73;
 
 fn main() {
     let args: Vec<_> = env::args().collect();

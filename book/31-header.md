@@ -115,8 +115,9 @@ impl GB {
 
 document.getElementById("fileinput").addEventListener("change", function (e) {
     // Stop previous game from rendering, if one exists
-    if (anim_frame != 0) {
-        window.cancelAnimationFrame(anim_frame)
+    if (frame_timer !== null) {
+        clearTimeout(frame_timer)
+        frame_timer = null
     }
 
     let file = e.target.files[0]
@@ -132,6 +133,8 @@ document.getElementById("fileinput").addEventListener("change", function (e) {
         gb.load_rom(rom)
         let title = gb.get_title()
         document.title = title
+
+        next_frame = performance.now()
 
         mainloop(gb)
     }

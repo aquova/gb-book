@@ -4,11 +4,14 @@ const SCALE = 3
 const WIDTH = 160
 const HEIGHT = 144
 
+const FPS = 59.73
+const FRAME_DELAY = 1000 / FPS
+let next_frame = 0
+let frame_timer = null
+
 let canvas = document.getElementById("canvas")
 canvas.width = WIDTH * SCALE
 canvas.height = HEIGHT * SCALE
-
-let anim_frame = 0
 
 let ctx = canvas.getContext("2d")
 ctx.fillStyle = "#FFFFFF"
@@ -28,8 +31,9 @@ async function run() {
 
     document.getElementById("fileinput").addEventListener("change", function (e) {
         // Stop previous game from rendering, if one exists
-        if (anim_frame != 0) {
-            window.cancelAnimationFrame(anim_frame)
+        if (frame_timer !== null) {
+            clearTimeout(frame_timer)
+            frame_timer = null
         }
 
         let file = e.target.files[0]
@@ -46,6 +50,8 @@ async function run() {
             let title = gb.get_title()
             document.title = title
 
+            next_frame = performance.now()
+
             mainloop(gb)
         }
 
@@ -54,21 +60,29 @@ async function run() {
 }
 
 function mainloop(gb) {
-    while (true) {
-        let draw_time = gb.tick()
-        if (draw_time) {
-            gb.draw_screen()
-            if (SCALE != 1) {
-                let ctx = canvas.getContext('2d')
-                ctx.imageSmoothingEnabled = false
-                ctx.drawImage(canvas, 0, 0, WIDTH, HEIGHT, 0, 0, canvas.width, canvas.height)
-            }
+    while (!gb.tick()) {}
+    draw(gb)
 
-            anim_frame = window.requestAnimationFrame(() => {
-                mainloop(gb)
-            })
-            return
-        }
+    next_frame += FRAME_DELAY
+    const now = performance.now()
+    let delay = 0
+    if (now < next_frame) {
+        delay = next_frame - now
+    } else {
+        next_frame = now
+    }
+
+    frame_timer = setTimeout(() => {
+        mainloop(gb)
+    }, delay)
+}
+
+function draw(gb) {
+    gb.draw_screen()
+    if (SCALE != 1) {
+        let ctx = canvas.getContext('2d')
+        ctx.imageSmoothingEnabled = false
+        ctx.drawImage(canvas, 0, 0, WIDTH, HEIGHT, 0, 0, canvas.width, canvas.height)
     }
 }
 

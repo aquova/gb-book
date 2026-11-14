@@ -350,14 +350,17 @@ impl GB {
 
 As you can see, `tick` is a simple wrapper into the `core` API, simply so JavaScript has access to it. `draw_screen` calls `render` to get the frame buffer, then creates an image out of it, which is displayed on the canvas. You'll note that this is why we bothered saving `ctx` in this object, and why we bothered defining the frame buffer as an RGBA array. The `desktop` rendering didn't actually use the alpha value, it's simply because this function expects one.
 
-All that remains is to go into the `html` module and implement the tick/render loop. This again will look similar to the `desktop` version, although we will use the canvas `requestAnimationFrame` here to ensure correct render timing.
+All that remains is to go into the `html` module and implement the tick/render loop. This again will look similar to the `desktop` version, although we will need to utilize browser-specific functions to mimic the same framerate limitations that the desktop version does.
 
 ```javascript
 // In web/index.js
 
 // Unchanged code omitted
 
-let anim_frame = 0
+const FPS = 59.73
+const FRAME_DELAY = 1000 / FPS
+let next_frame = 0
+let frame_timer = null
 
 async function run() {
     await init()
@@ -365,8 +368,9 @@ async function run() {
 
     document.getElementById("fileinput").addEventListener("change", function (e) {
         // Stop previous game from rendering, if one exists
-        if (anim_frame != 0) {
-            window.cancelAnimationFrame(anim_frame)
+        if (frame_timer !== null) {
+            clearTimeout(frame_timer)
+            frame_timer = null
         }
 
         let file = e.target.files[0]
@@ -381,6 +385,8 @@ async function run() {
             const rom = new Uint8Array(buffer)
             gb.load_rom(rom)
 
+            next_frame = performance.now()
+
             mainloop(gb)
         }
 
@@ -389,26 +395,38 @@ async function run() {
 }
 
 function mainloop(gb) {
-    while (true) {
-        let draw_time = gb.tick()
-        if (draw_time) {
-            gb.draw_screen()
-            if (SCALE != 1) {
-                let ctx = canvas.getContext('2d')
-                ctx.imageSmoothingEnabled = false
-                ctx.drawImage(canvas, 0, 0, WIDTH, HEIGHT, 0, 0, canvas.width, canvas.height)
-            }
+    while (!gb.tick()) {}
+    draw(gb)
 
-            anim_frame = window.requestAnimationFrame(() => {
-                mainloop(gb)
-            })
-            return
-        }
+    next_frame += FRAME_DELAY
+    const now = performance.now()
+    let delay = 0
+    if (now < next_frame) {
+        delay = next_frame - now
+    } else {
+        next_frame = now
+    }
+
+    frame_timer = setTimeout(() => {
+        mainloop(gb)
+    }, delay)
+}
+
+function draw(gb) {
+    gb.draw_screen()
+    if (SCALE != 1) {
+        let ctx = canvas.getContext('2d')
+        ctx.imageSmoothingEnabled = false
+        ctx.drawImage(canvas, 0, 0, WIDTH, HEIGHT, 0, 0, canvas.width, canvas.height)
     }
 }
+
+run().catch(console.error)
 ```
 
-A few changes here. First is the addition of the `mainloop` function, which is what calls the WebAssembly `tick` and `draw_screen` functions. Note that it uses the JavaScript `requestAnimationFrame` function to recursively call itself. This behavior maintains the proper (as defined by the canvas) rendering speed. The return function at the end is so we don't have two versions of the function running at once. `mainloop` is entered for the first time in the file input event listener, which also checks if the `anim_frame` function has been modified. If the user tries to load a second game after playing the first, this will cancel the execution of the first game, so that we don't have two running at once. Because we are rendering our frame as an image, then applying it to the canvas, we will need to scale the rendered image if needed. There are a few ways to do this, but we are going to redraw the canvas on top of itself, taking everything that was present and scaling it up. We also need to set `imageSmoothingEnabled` since we are intentionally wanting a blocky, pixel look.
+A few changes here. First is the addition of the `mainloop` function, which is what calls the WebAssembly `tick` and `draw_screen` functions. Like the desktop version, we keep a `next_frame` variable to keep track of how long it took to run and render this current frame, so that we may sleep the appropriate amount. This is done via the `delay` parameter to `setTimeout()`.
+
+If the user tries to load a second game after playing the first, the code will check if `frame_timer` exists, and will cancel the execution of the first game, so that we don't have two running at once. Because we are rendering our frame as an image, then applying it to the canvas, we will need to scale the rendered image if needed. There are a few ways to do this, but we are going to redraw the canvas on top of itself, taking everything that was present and scaling it up. We also need to set `imageSmoothingEnabled` since we are intentionally wanting a blocky, pixel look.
 
 ## Emulating
 

@@ -170,7 +170,7 @@ fn main() {
 }
 ```
 
-That should prevent the emulator from maxing out your CPU, but sleeping for an arbitrary 100 ms is not accurate to how a real Game Boy display behaves. The Game Boy renders at 60 FPS (more or less), so we need to figure out how to sleep for the precise amount of time such that the emulation code runs exactly sixty times per second. A simple solution would just be to sleep for 1/60 seconds (~16.667ms) each loop.
+That should prevent the emulator from maxing out your CPU, but sleeping for an arbitrary 100 ms is not accurate to how a real Game Boy display behaves. Despite popular belief, the Game Boy renders just shy of 60 FPS, at 59.73, so we need to figure out how to sleep for the precise amount of time such that the emulation code runs exactly sixty times per second. A simple solution would just be to sleep for 1/60 seconds (~16.667ms) each loop.
 
 ```rust
 // In desktop/src/mod.rs
@@ -178,7 +178,7 @@ That should prevent the emulator from maxing out your CPU, but sleeping for an a
 use std::thread::sleep;
 use std::time::{Duration};
 
-const FPS: f64 = 60.0;
+const FPS: f64 = 59.73;
 
 // Unchanged code omitted
 
@@ -217,7 +217,7 @@ That gets us much closer. However, this would assume that all of the event polli
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-const FPS: f64 = 60.0;
+const FPS: f64 = 59.73;
 
 // Unchanged code omitted
 
