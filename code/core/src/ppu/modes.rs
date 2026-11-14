@@ -62,7 +62,7 @@ impl Lcd {
         match self.mode {
             LcdModeType::HBLANK => {
                 if self.cycles >= HBLANK_LEN {
-                    self.cycles = 0;
+                    self.cycles -= HBLANK_LEN;
                     self.line += 1;
 
                     // If we've finished line 143, we've finished a frame, time for VBLANK
@@ -76,7 +76,7 @@ impl Lcd {
             },
             LcdModeType::VBLANK => {
                 if self.cycles >= VBLANK_LEN {
-                    self.cycles = 0;
+                    self.cycles -= VBLANK_LEN;
                     self.line += 1;
 
                     if self.line > VBLANK_LINE_END {
@@ -87,13 +87,13 @@ impl Lcd {
             },
             LcdModeType::OAMReadMode => {
                 if self.cycles >= OAM_READ_LEN {
-                    self.cycles = 0;
+                    self.cycles -= OAM_READ_LEN;
                     self.mode = LcdModeType::VRAMReadMode;
                 }
             },
             LcdModeType::VRAMReadMode => {
                 if self.cycles >= VRAM_READ_LEN {
-                    self.cycles = 0;
+                    self.cycles -= VRAM_READ_LEN;
                     self.mode = LcdModeType::HBLANK;
                     result = LcdResults::RenderLine;
                 }

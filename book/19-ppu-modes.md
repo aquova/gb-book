@@ -141,7 +141,7 @@ impl Lcd {
         match self.mode {
             LcdModeType::HBLANK => {
                 if self.cycles >= HBLANK_LEN {
-                    self.cycles = 0;
+                    self.cycles -= HBLANK_LEN;
                     self.line += 1;
 
                     // If we've finished line 143, we've finished a frame, time for VBLANK
@@ -155,7 +155,7 @@ impl Lcd {
             },
             LcdModeType::VBLANK => {
                 if self.cycles >= VBLANK_LEN {
-                    self.cycles = 0;
+                    self.cycles -= VBLANK_LEN;
                     self.line += 1;
 
                     if self.line > VBLANK_LINE_END {
@@ -166,13 +166,13 @@ impl Lcd {
             },
             LcdModeType::OAMReadMode => {
                 if self.cycles >= OAM_READ_LEN {
-                    self.cycles = 0;
+                    self.cycles -= OAM_READ_LEN;
                     self.mode = LcdModeType::VRAMReadMode;
                 }
             },
             LcdModeType::VRAMReadMode => {
                 if self.cycles >= VRAM_READ_LEN {
-                    self.cycles = 0;
+                    self.cycles -= VRAM_READ_LEN;
                     self.mode = LcdModeType::HBLANK;
                 }
             }
@@ -183,7 +183,7 @@ impl Lcd {
 }
 ```
 
-If you recall, the Game Boy screen is 144 rows tall. This means that once the scanline index surpasses 143, VBlank can begin. I've saved that value into a constant for our convenience. Aside from that, it's a pretty simplistic state machine.
+If you recall, the Game Boy screen is 144 rows tall. This means that once the scanline index surpasses 143, VBlank can begin. I've saved that value into a constant for our convenience. Also note how we don't simply set `self.cycles` to 0 at every transition. It's possible for us to go beyond the length of each state, so we need to keep the remainder around, otherwise we'll slowly grow out of sync as each frame renders. Aside from that, it's a pretty simplistic state machine.
 
 ## Connective Tissue
 
