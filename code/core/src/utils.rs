@@ -9,6 +9,8 @@ pub const GB_PALETTE: [[u8; 4]; 4] = [
     [0,   0,   0,   255],
 ];
 
+pub const SAMPLES_PER_SEC: f32 = 44100.0;
+
 #[derive(Clone, Copy)]
 pub struct Point {
     pub x: u8,

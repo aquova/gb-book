@@ -3,6 +3,7 @@ import init, * as wasm from "./wasm.js"
 const SCALE = 3
 const WIDTH = 160
 const HEIGHT = 144
+const SAMPLES_PER_SEC = 44100
 
 const FPS = 59.73
 const FRAME_DELAY = 1000 / FPS
@@ -12,6 +13,9 @@ let frame_timer = null
 let canvas = document.getElementById("canvas")
 canvas.width = WIDTH * SCALE
 canvas.height = HEIGHT * SCALE
+
+let audioCtx = null
+let next_time = 0
 
 let ctx = canvas.getContext("2d")
 ctx.fillStyle = "#FFFFFF"
@@ -50,6 +54,11 @@ async function run() {
             let title = gb.get_title()
             document.title = title
 
+            if (!audioCtx) {
+                audioCtx = new AudioContext()
+            }
+            audioCtx.resume()
+            next_time = 0
             next_frame = performance.now()
 
             mainloop(gb)
@@ -60,7 +69,7 @@ async function run() {
 }
 
 function mainloop(gb) {
-    while (!gb.tick()) {}
+    run_frame(gb)
     draw(gb)
 
     next_frame += FRAME_DELAY
@@ -75,6 +84,30 @@ function mainloop(gb) {
     frame_timer = setTimeout(() => {
         mainloop(gb)
     }, delay)
+}
+
+function run_frame(gb) {
+    while (!gb.tick()) {}
+
+    let samples = gb.get_audio()
+    if (samples.length == 0) {
+        return
+    }
+    const audio_buffer = audioCtx.createBuffer(2, samples.length / 2, SAMPLES_PER_SEC)
+    const src = audioCtx.createBufferSource()
+
+    const left = audio_buffer.getChannelData(0)
+    const right = audio_buffer.getChannelData(1)
+    for (let i = 0; i < left.length; i++) {
+        left[i] = samples[2 * i]
+        right[i] = samples[2 * i + 1]
+    }
+
+    src.buffer = audio_buffer
+    src.connect(audioCtx.destination)
+    next_time = Math.max(next_time, audioCtx.currentTime)
+    src.start(next_time)
+    next_time += audio_buffer.duration
 }
 
 function draw(gb) {

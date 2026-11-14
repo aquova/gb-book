@@ -1,3 +1,4 @@
+use crate::apu::{Apu, ARAM_START, ARAM_STOP};
 use crate::cart::{Cart, EXT_RAM_START, EXT_RAM_STOP, ROM_START, ROM_STOP};
 use crate::io::{Buttons, IO, IO_START, IO_STOP};
 use crate::ppu::{Ppu, PpuUpdateResult, LCD_REG_START, LCD_REG_STOP, OAM_START, OAM_STOP, VRAM_START, VRAM_STOP};
@@ -59,6 +60,7 @@ const HRAM_SIZE: usize  = (HRAM_STOP - HRAM_START + 1) as usize;
 pub struct Bus {
     rom: Cart,
     ppu: Ppu,
+    apu: Apu,
     io: IO,
     wram: WRAM,
     hram: [u8; HRAM_SIZE],
@@ -69,6 +71,7 @@ impl Bus {
         Self {
             rom: Cart::new(),
             ppu: Ppu::new(),
+            apu: Apu::new(),
             io: IO::new(),
             wram: WRAM::new(),
             hram: [0; HRAM_SIZE],
@@ -81,6 +84,10 @@ impl Bus {
             let val = self.read_ram(src + i);
             self.write_ram(OAM_START + i, val);
         }
+    }
+
+    pub fn get_audio_buffer(&mut self) -> Vec<f32> {
+        self.apu.take_buffer()
     }
 
     pub fn get_battery_data(&self) -> &[u8] {
@@ -118,6 +125,9 @@ impl Bus {
             },
             IO_START..=IO_STOP => {
                 self.io.read_u8(addr)
+            },
+            ARAM_START..=ARAM_STOP => {
+                self.apu.read_u8(addr)
             },
             LCD_REG_START..=LCD_REG_STOP => {
                 self.ppu.read_lcd_reg(addr)
@@ -170,6 +180,9 @@ impl Bus {
             IO_START..=IO_STOP => {
                 self.io.write_u8(addr, val);
             },
+            ARAM_START..=ARAM_STOP => {
+                self.apu.write_u8(addr, val);
+            },
             LCD_REG_START..=LCD_REG_STOP => {
                 if addr == OAM_DMA {
                     self.dma_transfer(val);
@@ -183,6 +196,10 @@ impl Bus {
             _ => {}
         }
         battery_write
+    }
+
+    pub fn update_apu(&mut self, cycles: u8) {
+        self.apu.update(cycles);
     }
 
     pub fn update_timer(&mut self, cycles: u8) -> bool {

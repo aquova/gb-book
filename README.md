@@ -73,3 +73,4 @@ I certainly did not perform all the research needed to implement a Game Boy myse
 - WTF is the DAA instruction? - https://ehaskins.com/2018-01-30%20Z80%20DAA/
 - Game Boy Emulator Development Guide - https://hacktix.github.io/GBEDG/
 - Detailed description of MBC types - https://gbdev.gg8.se/wiki/articles/Memory_Bank_Controllers
+- Game Boy Sound Emulation - https://nightshade256.github.io/2021/03/27/gb-sound-emulation.html

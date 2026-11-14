@@ -109,7 +109,7 @@ impl Cpu {
         cpu.write_ram(0xFF10, 0x80);
         cpu.write_ram(0xFF11, 0xBF);
         cpu.write_ram(0xFF12, 0xF3);
-        cpu.write_ram(0xFF14, 0xBF);
+        cpu.write_ram(0xFF14, 0x3F); // Differs from documentation
         cpu.write_ram(0xFF16, 0x3F);
         cpu.write_ram(0xFF19, 0xBF);
         cpu.write_ram(0xFF1A, 0x7F);
@@ -150,6 +150,8 @@ impl Cpu {
             },
             _ => {},
         }
+
+        self.bus.update_apu(cycles);
 
         let timer_irq = self.bus.update_timer(cycles);
         if timer_irq {
@@ -213,6 +215,10 @@ impl Cpu {
         let high = self.fetch();
         let val = merge_bytes(high, low);
         val
+    }
+
+    pub fn get_audio_buffer(&mut self) -> Vec<f32> {
+        self.bus.get_audio_buffer()
     }
 
     pub fn get_battery_data(&self) -> &[u8] {

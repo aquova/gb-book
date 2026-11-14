@@ -2,7 +2,7 @@ use crate::timer::*;
 use crate::utils::*;
 
 pub const IO_START: u16   = 0xFF00;
-pub const IO_STOP: u16    = 0xFF3F;
+pub const IO_STOP: u16    = 0xFF0F;
 
 const JOYPAD_ADDR: u16    = 0xFF00;
 const IO_SIZE: usize      = (IO_STOP - IO_START + 1) as usize;

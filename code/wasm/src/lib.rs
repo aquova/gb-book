@@ -36,6 +36,11 @@ impl GB {
     }
 
     #[wasm_bindgen]
+    pub fn get_audio(&mut self) -> Vec<f32> {
+        self.cpu.get_audio_buffer()
+    }
+
+    #[wasm_bindgen]
     pub fn get_title(&self) -> String {
         self.cpu.get_title().to_string()
     }

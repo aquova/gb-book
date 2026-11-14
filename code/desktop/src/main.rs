@@ -4,8 +4,9 @@ use crate::debug::Debugger;
 
 use gb_core::cpu::Cpu;
 use gb_core::io::Buttons;
-use gb_core::utils::{SCREEN_HEIGHT, SCREEN_WIDTH, DISPLAY_BUFFER};
+use gb_core::utils::{SCREEN_HEIGHT, SCREEN_WIDTH, DISPLAY_BUFFER, SAMPLES_PER_SEC};
 
+use sdl3::audio::{AudioFormat, AudioSpec};
 use sdl3::event::Event;
 use sdl3::keyboard::Keycode;
 use sdl3::pixels::Color;
@@ -48,6 +49,11 @@ fn main() {
     canvas.clear();
     canvas.present();
 
+    let audio_subsystem = sdl_context.audio().unwrap();
+    let spec = AudioSpec::new(Some(SAMPLES_PER_SEC as i32), Some(2), Some(AudioFormat::f32_sys()));
+    let audio_stream = audio_subsystem.default_playback_device().open_device_stream(Some(&spec)).unwrap();
+    audio_stream.resume().unwrap();
+
     let mut events = sdl_context.event_pump().unwrap();
     let frame_delay = Duration::from_secs_f64(1.0 / FPS);
     let mut next_frame = Instant::now();
@@ -79,6 +85,9 @@ fn main() {
         tick_until_draw(&mut gb, &mut gbd, filename);
         let frame = gb.render();
         draw_screen(&frame, &mut canvas);
+
+        let samples = gb.get_audio_buffer();
+        audio_stream.put_data_f32(&samples).unwrap();
 
         let now = Instant::now();
         next_frame += frame_delay;
