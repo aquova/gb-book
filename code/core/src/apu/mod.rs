@@ -93,15 +93,15 @@ impl Apu {
                     self.channel4.update_envelope();
                 }
             }
-            self.channel1.update_freq();
-            self.channel2.update_freq();
-            // The Wave Channel runs at 2x the T-cycle clock speed
+            self.channel1.update_period();
+            self.channel2.update_period();
+            // The Wave Channel runs at 2x the M-cycle clock speed
             for _ in 0..2 {
-                self.channel3.update_freq();
+                self.channel3.update_period();
             }
-            // The Noise Channel runs at 4x the T-cycle clock speed
+            // The Noise Channel runs at 4x the M-cycle clock speed
             for _ in 0..4 {
-                self.channel4.update_freq();
+                self.channel4.update_period();
             }
 
             self.sample_counter += 1.0;

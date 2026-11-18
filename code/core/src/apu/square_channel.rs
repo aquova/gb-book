@@ -9,9 +9,22 @@ const NRX4: u16 = 4;
 const DATA_LEN: usize = (NRX4 - NRX0 + 1) as usize;
 
 const NRX0_DIR_BIT: u8 = 3;
+const NRX0_SWEEP_STEP_MASK: u8 = 0x7;
+
+const NRX1_DUTY_MASK: u8 = 0xC0;
+const NRX1_LEN_MASK: u8 = 0x3F;
+
+const NRX2_DISABLE_MASK: u8 = 0xF8;
+const NRX2_VOLUME_MASK: u8 = 0xF0;
 const NRX2_ENV_DIR_BIT: u8 = 3;
+const NRX2_ENV_PACE_MASK: u8 = 0x7;
+
 const NRX4_TRIGGER_BIT: u8 = 7;
 const NRX4_LEN_ENABLE_BIT: u8 = 6;
+const NRX4_PERIOD_MASK: u16 = 0x7;
+
+const MAX_PERIOD: u16 = 2048;
+const MAX_LENGTH: u8 = 64;
 
 const DUTY_BITS: [u8; 4] = [
     0b1000_0000, // 12.5%
@@ -26,13 +39,13 @@ pub struct SquareChannel {
     sweep_supported: bool,
     enabled: bool,
     data: [u8; DATA_LEN],
-    freq_timer: u16,
+    period_timer: u16,
+    period: u16,
     duty_pos: u8,
     length_timer: u8,
-    period: u16,
-    shadow_period: u16,
     env_timer: u8,
     volume: u8,
+    shadow_period: u16,
     sweep_enabled: bool,
     sweep_timer: u8,
 }
@@ -44,22 +57,22 @@ impl SquareChannel {
             sweep_supported,
             enabled: false,
             data: [0; DATA_LEN],
-            freq_timer: 2048,
+            period_timer: MAX_PERIOD,
+            period: 0,
             duty_pos: 0,
             length_timer: 0,
-            period: 0,
-            shadow_period: 0,
             env_timer: 0,
             volume: 0,
+            shadow_period: 0,
             sweep_enabled: false,
             sweep_timer: 0,
         }
     }
 
-    pub fn update_freq(&mut self) {
-        self.freq_timer -= 1;
-        if self.freq_timer == 0 {
-            self.freq_timer = 2048 - self.period;
+    pub fn update_period(&mut self) {
+        self.period_timer -= 1;
+        if self.period_timer == 0 {
+            self.period_timer = MAX_PERIOD - self.period;
             self.duty_pos = (self.duty_pos + 1) % 8;
         }
     }
@@ -91,7 +104,7 @@ impl SquareChannel {
             if self.sweep_enabled && sweep_period > 0 {
                 let new_period = self.calc_period();
 
-                if new_period <= 2047 && (self.data[NRX0 as usize] & 0x7) > 0 {
+                if new_period < MAX_PERIOD && (self.data[NRX0 as usize] & NRX0_SWEEP_STEP_MASK) > 0 {
                     self.period = new_period;
                     self.shadow_period = new_period;
                     self.calc_period();
@@ -99,14 +112,14 @@ impl SquareChannel {
                     // Also need to store the new_period into the data array
                     self.data[NRX3 as usize] = new_period as u8;
                     self.data[NRX4 as usize] &= 0xF8;
-                    self.data[NRX4 as usize] |= ((new_period >> 8) & 0x7) as u8;
+                    self.data[NRX4 as usize] |= ((new_period >> 8) & NRX4_PERIOD_MASK) as u8;
                 }
             }
         }
     }
 
     pub fn update_envelope(&mut self) {
-        let envelope_pace = self.data[NRX2 as usize] & 0x7;
+        let envelope_pace = self.data[NRX2 as usize] & NRX2_ENV_PACE_MASK;
         if envelope_pace != 0 {
             if self.env_timer > 0 {
                 self.env_timer -= 1;
@@ -133,9 +146,12 @@ impl SquareChannel {
         let relative_addr = addr - self.base;
         self.data[relative_addr as usize] = val;
         match relative_addr {
+            NRX1 => {
+                self.length_timer = MAX_LENGTH - (val & NRX1_LEN_MASK);
+            },
             NRX2 => {
                 // Clearing highest five bits of NR12 completely disables the DAC
-                if val & 0xF8 == 0 {
+                if val & NRX2_DISABLE_MASK == 0 {
                     self.enabled = false;
                 }
             },
@@ -160,7 +176,7 @@ impl SquareChannel {
             new_period = self.shadow_period + new_period;
         }
 
-        if new_period > 2047 {
+        if new_period >= MAX_PERIOD {
             self.enabled = false;
         }
 
@@ -171,7 +187,7 @@ impl SquareChannel {
         if !self.enabled {
             return 0.0;
         }
-        let duty_pattern = (self.data[NRX1 as usize] & 0xC0) >> 6;
+        let duty_pattern = (self.data[NRX1 as usize] & NRX1_DUTY_MASK) >> 6;
         let digital = if DUTY_BITS[duty_pattern as usize].get_bit(self.duty_pos) { self.volume } else { 0 };
         (digital as f32 / 7.5) - 1.0
     }
@@ -181,18 +197,20 @@ impl SquareChannel {
     }
 
     fn set_period(&mut self) {
-        self.period = ((self.data[NRX4 as usize] as u16 & 0x7) << 8) | self.data[NRX3 as usize] as u16;
+        self.period = ((self.data[NRX4 as usize] as u16 & NRX4_PERIOD_MASK) << 8) | self.data[NRX3 as usize] as u16;
     }
 
     fn trigger(&mut self) {
-        if self.data[NRX2 as usize] & 0xF8 == 0 {
+        if self.data[NRX2 as usize] & NRX2_DISABLE_MASK == 0 {
             return;
         }
         self.enabled = true;
-        self.length_timer = 64 - (self.data[NRX1 as usize] & 0x3F);
-        self.freq_timer = 2048 - self.period;
-        self.env_timer = self.data[NRX2 as usize] & 0x7;
-        self.volume = (self.data[NRX2 as usize] & 0xF0) >> 4;
+        if self.length_timer == 0 {
+            self.length_timer = MAX_LENGTH;
+        }
+        self.period_timer = MAX_PERIOD - self.period;
+        self.env_timer = self.data[NRX2 as usize] & NRX2_ENV_PACE_MASK;
+        self.volume = (self.data[NRX2 as usize] & NRX2_VOLUME_MASK) >> 4;
 
         if self.sweep_supported {
             let sweep_period = (self.data[NRX0 as usize] & 0x70) >> 4;

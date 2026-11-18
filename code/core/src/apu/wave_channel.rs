@@ -18,6 +18,9 @@ const NR30_DAC_ENABLE_BIT: u8 = 7;
 const NR34_TRIGGER_BIT: u8 = 7;
 const NR34_LEN_ENABLE_BIT: u8 = 6;
 
+const MAX_PERIOD: u16 = 2048;
+const MAX_LENGTH: u16 = 256;
+
 const VOLUME_SHIFT_LOOKUP: [u8; 4] = [ 4, 0, 1, 2 ];
 
 #[derive(Copy, Clone)]
@@ -27,7 +30,7 @@ pub struct WaveChannel {
     wave_data: [u8; WAVE_PATTERN_LEN],
     wave_idx: u16,
     wave_high_nibble: bool,
-    freq_timer: u16,
+    period_timer: u16,
     length_timer: u16,
     period: u16,
     volume: u8,
@@ -41,17 +44,17 @@ impl WaveChannel {
             wave_data: [0; WAVE_PATTERN_LEN],
             wave_idx: 0,
             wave_high_nibble: true,
-            freq_timer: 2048,
+            period_timer: MAX_PERIOD,
             length_timer: 0,
             period: 0,
             volume: 0,
         }
     }
 
-    pub fn update_freq(&mut self) {
-        self.freq_timer -= 1;
-        if self.freq_timer == 0 {
-            self.freq_timer = 2048 - self.period;
+    pub fn update_period(&mut self) {
+        self.period_timer -= 1;
+        if self.period_timer == 0 {
+            self.period_timer = MAX_PERIOD - self.period;
             if !self.wave_high_nibble {
                 self.wave_idx = (self.wave_idx + 1) % WAVE_PATTERN_LEN as u16;
             }
@@ -83,6 +86,9 @@ impl WaveChannel {
                 if !val.get_bit(NR30_DAC_ENABLE_BIT) {
                     self.enabled = false;
                 }
+            },
+            NR31 => {
+                self.length_timer = MAX_LENGTH - val as u16;
             },
             NR32 => {
                 self.volume = (val & 0x60) >> 5;
@@ -133,8 +139,10 @@ impl WaveChannel {
             return;
         }
         self.enabled = true;
-        self.length_timer = 256 - self.data[NR31 as usize] as u16;
-        self.freq_timer = 2048 - self.period;
+        if self.length_timer == 0 {
+            self.length_timer = MAX_LENGTH;
+        }
+        self.period_timer = MAX_PERIOD - self.period;
         self.wave_idx = 0;
         self.wave_high_nibble = true;
     }

@@ -14,11 +14,14 @@ const NR43_LFSR_WIDTH_BIT: u8 = 3;
 const NR44_TRIGGER_BIT: u8 = 7;
 const NR44_LEN_ENABLE_BIT: u8 = 6;
 
+const NR41_LEN_MASK: u8 = 0x3F;
+const MAX_LENGTH: u8 = 64;
+
 #[derive(Copy, Clone)]
 pub struct NoiseChannel {
     enabled: bool,
     data: [u8; DATA_LEN],
-    freq_timer: u32,
+    period_timer: u32,
     length_timer: u8,
     env_timer: u8,
     volume: u8,
@@ -30,7 +33,7 @@ impl NoiseChannel {
         Self {
             enabled: false,
             data: [0; DATA_LEN],
-            freq_timer: 2048,
+            period_timer: 2048,
             length_timer: 0,
             env_timer: 0,
             volume: 0,
@@ -38,10 +41,10 @@ impl NoiseChannel {
         }
     }
 
-    pub fn update_freq(&mut self) {
-        self.freq_timer -= 1;
-        if self.freq_timer == 0 {
-            self.freq_timer = self.get_freq_timer();
+    pub fn update_period(&mut self) {
+        self.period_timer -= 1;
+        if self.period_timer == 0 {
+            self.period_timer = self.get_period();
 
             // If the shift is very large, hardware ignores it
             if self.data[NR43 as usize] >> 4 >= 14 {
@@ -97,6 +100,9 @@ impl NoiseChannel {
         let relative_addr = addr - CHAN4_START;
         self.data[relative_addr as usize] = val;
         match relative_addr {
+            NR41 => {
+                self.length_timer = MAX_LENGTH - (val & NR41_LEN_MASK);
+            },
             NR42 => {
                 // Clearing highest five bits of NR42 completely disables the DAC
                 if val & 0xF8 == 0 {
@@ -112,7 +118,7 @@ impl NoiseChannel {
         }
     }
 
-    fn get_freq_timer(&self) -> u32 {
+    fn get_period(&self) -> u32 {
         let raw_divisor = self.data[NR43 as usize] & 0x7;
         let divisor = if raw_divisor > 0 { raw_divisor << 4 } else { 8 };
         let shift_amount = (self.data[NR43 as usize] & 0xF0) >> 4;
@@ -136,8 +142,10 @@ impl NoiseChannel {
             return;
         }
         self.enabled = true;
-        self.length_timer = 64 - (self.data[NR41 as usize] & 0x3F);
-        self.freq_timer = self.get_freq_timer();
+        if self.length_timer == 0 {
+            self.length_timer = MAX_LENGTH;
+        }
+        self.period_timer = self.get_period();
         self.env_timer = self.data[NR42 as usize] & 0x7;
         self.volume = (self.data[NR42 as usize] & 0xF0) >> 4;
         self.lfsr = 0x7FFF;

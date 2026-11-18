@@ -60,6 +60,9 @@ Other tools aren't required but will greatly assist with debugging. It's recomme
 1. [MBC5](book/36-mbc5.md)
 1. [Render by Scanline](book/37-render-scanline.md)
 1. [Battery Saving](book/38-battery-saves.md)
+1. [APU - Setup](book/39-apu-setup.md)
+1. [APU - Fundamentals](book/40-apu-fundamentals.md)
+1. [APU - Square Wave](book/41-apu-square-wave.md)
 
 ## Useful References
 
