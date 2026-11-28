@@ -1,3 +1,5 @@
+use std::mem::take;
+
 use crate::utils::*;
 
 mod square_channel;
@@ -39,7 +41,9 @@ const NR51_CH1_RIGHT_BIT: u8 = 0;
 
 const NR52_MASTER_ENABLE_BIT: u8 = 7;
 
-const CYCLES_PER_SAMPLE: f32 = 1048576.0 / SAMPLES_PER_SEC; // 2^20 / sample rate
+const CYCLES_PER_SECOND: f32 = 1048576.0; // Global M-cycles per second (2^20)
+const CYCLES_PER_SAMPLE: f32 = CYCLES_PER_SECOND / SAMPLES_PER_SEC;
+const CYCLES_PER_FRAME_SEQ: u16 = 2048;
 
 pub struct Apu {
     master_enabled: bool,
@@ -73,7 +77,7 @@ impl Apu {
     pub fn update(&mut self, cycles: u8) {
         for _ in 0..cycles {
             self.frame_seq_helper += 1;
-            if self.frame_seq_helper == 2048 {
+            if self.frame_seq_helper == CYCLES_PER_FRAME_SEQ {
                 self.frame_seq_helper = 0;
                 self.frame_seq = (self.frame_seq + 1) % 8;
                 if self.frame_seq % 2 == 0 {
@@ -113,7 +117,7 @@ impl Apu {
     }
 
     pub fn take_buffer(&mut self) -> Vec<f32> {
-        std::mem::take(&mut self.audio_buffer)
+        take(&mut self.audio_buffer)
     }
 
     pub fn read_u8(&self, addr: u16) -> u8 {

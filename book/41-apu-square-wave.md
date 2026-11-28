@@ -45,10 +45,15 @@ mod square_channel;
 use square_channel::*;
 
 const CHAN1_START: u16 = 0xFF10;
+const CHAN1_STOP: u16 = 0xFF14;
+
+const CHAN2_START: u16 = 0xFF15;
+const CHAN2_STOP: u16 = 0xFF19;
 
 pub struct Apu {
     ram: [u8; ARAM_SIZE],
     channel1: SquareChannel,
+    channel2: SquareChannel,
 }
 
 impl Apu {
@@ -56,12 +61,13 @@ impl Apu {
         Self {
             ram: [0; ARAM_SIZE],
             channel1: SquareChannel::new(CHAN1_START),
+            channel2: SquareChannel::new(CHAN2_START),
         }
     }
 }
 ```
 
-Most of this we've implemented a hundred times, so the only thing that presumably sticks out is this `base` member variable. As I said, we're going to share `SquareChannel` between our Channel 1 and 2 implementation, but there are a handful of difference between them. Most immediate is which RAM registers belong to each channel (NR1x vs NR2x, as mentioned in the previous chapter). To differentiate, we'll pass in the memory address for the first register in the group -- so NR10 or NR20 respectively -- then use our `NR` constants to find the appropriate offset.
+Most of this we've implemented a hundred times, so the only thing that presumably sticks out is this `base` member variable. As I said, we're going to share `SquareChannel` between our Channel 1 and 2 implementation, but there are a handful of difference between them. Most immediate is which RAM registers belong to each channel (NR1X vs NR2X, as mentioned in the previous chapter). To differentiate, we'll pass in the memory address for the first register in the group -- so NR10 or NR20 respectively -- then use our `NR` constants to find the appropriate offset.
 
 We've also created a RAM array for these registers, so let's now create our usual access functions.
 

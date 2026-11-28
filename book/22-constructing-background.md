@@ -281,17 +281,17 @@ fn main() {
         draw_screen(&frame, &mut canvas);
 
         let now = Instant::now();
+        next_frame += frame_delay;
         if now < next_frame {
-            next_frame += frame_delay;
             sleep(next_frame - now);
-        } else {
+        } else if now - next_frame > Duration::from_millis(100) {
             next_frame = now;
         }
     }
 }
 ```
 
-The event polling is still the same, but now we let the `tick` function do its thing as many times as it needs to until it finally returns a true value, indicating that VBlank has begun and a frame needs to be rendered. We then call the `render` function, which gives us a frame buffer containing four RGBA values for each of the 160x144 pixels. That data is passed into a new `draw_screen` along with the `canvas` variable, which will do the rendering. Lastly, we sleep for 100 ms to avoid maxing out the CPU. We'll need to adjust that too, to correctly hit the same 60 FPS that a real system does.
+The event polling is still the same, but now we let the `tick` function do its thing as many times as it needs to until it finally returns a true value, indicating that VBlank has begun and a frame needs to be rendered. We then call the `render` function, which gives us a frame buffer containing four RGBA values for each of the 160x144 pixels. That data is passed into a new `draw_screen` along with the `canvas` variable, which will do the rendering.
 
 `draw_screen` is pretty straight-forward. It goes through pixel by pixel, setting the active draw color to the RGBA values stored in the array. It then draws a rect of size `SCALE` in the right position, and when everything is finished, displays the completed canvas.
 
@@ -353,12 +353,13 @@ As you can see, `tick` is a simple wrapper into the `core` API, simply so JavaSc
 All that remains is to go into the `html` module and implement the tick/render loop. This again will look similar to the `desktop` version, although we will need to utilize browser-specific functions to mimic the same framerate limitations that the desktop version does.
 
 ```javascript
-// In web/index.js
+// In html/index.js
 
 // Unchanged code omitted
 
 const FPS = 59.73
 const FRAME_DELAY = 1000 / FPS
+const MAX_LAG = 100
 let next_frame = 0
 let frame_timer = null
 
@@ -403,7 +404,7 @@ function mainloop(gb) {
     let delay = 0
     if (now < next_frame) {
         delay = next_frame - now
-    } else {
+    } else if (now - next_frame > MAX_LAG) {
         next_frame = now
     }
 
@@ -424,7 +425,7 @@ function draw(gb) {
 run().catch(console.error)
 ```
 
-A few changes here. First is the addition of the `mainloop` function, which is what calls the WebAssembly `tick` and `draw_screen` functions. Like the desktop version, we keep a `next_frame` variable to keep track of how long it took to run and render this current frame, so that we may sleep the appropriate amount. This is done via the `delay` parameter to `setTimeout()`.
+A few changes here. First is the addition of the `mainloop` function, which is what calls the WebAssembly `tick` and `draw_screen` functions. Like the desktop version, we keep a `next_frame` variable to keep track of how long it took to run and render this current frame, so that we may sleep the appropriate amount (this should look pretty much identical to what we did in the `desktop` build). This is done via the `delay` parameter to `setTimeout()`.
 
 If the user tries to load a second game after playing the first, the code will check if `frame_timer` exists, and will cancel the execution of the first game, so that we don't have two running at once. Because we are rendering our frame as an image, then applying it to the canvas, we will need to scale the rendered image if needed. There are a few ways to do this, but we are going to redraw the canvas on top of itself, taking everything that was present and scaling it up. We also need to set `imageSmoothingEnabled` since we are intentionally wanting a blocky, pixel look.
 

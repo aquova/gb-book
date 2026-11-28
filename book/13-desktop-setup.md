@@ -44,7 +44,7 @@ If you recall from the initial Game Boy specifications discussion, a Game Boy sc
 Back in `desktop/src/main.rs`, we'll read these values in. If you're familiar with even the basics of computer graphics, you'll note that 160x144 is an *incredibly* small resolution, especially these days. My current monitor is a standard HD resolution, 1920x1080, which is a very common resolution these days. 160x144 is comically small on that sort of monitor, so we'll scale it up to be easier to play on. Personally, I think a scale factor of 3x is pretty reasonable, meaning that every pixel on an original Game Boy screen will be displayed as a 3x3 block of pixels on our monitors. You're welcome to modify this value to your taste, or even create some sort of customizable feature for the user, although we won't cover that here.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 use gb_core::utils::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
@@ -56,7 +56,7 @@ const WINDOW_HEIGHT: u32 = (SCREEN_HEIGHT as u32) * SCALE;
 In addition to creating the `WINDOW_WIDTH` and `WINDOW_HEIGHT` variables, which is what we will use when we create our program window, I also set them as `u32` values, as this is the preferred datatype of the SDL library. Speaking of which, let's begin by adding in the SDL boilerplate code to display a window.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 // Unchanged code omitted
 
@@ -74,7 +74,7 @@ fn main() {
 This section of code first initializes the SDL3 library, saving it in the `sdl_context` variable. We then grab access to the video functionality and use it to create a new desktop window using the width and height we defined earlier, as well as giving it a cheesy name (feel free to change that text to whatever you like). As part of the construction, it's also set to be centered on the user's desktop window, which is a nice touch. We then grab the `canvas` of our new window, which will be the surface that the game is rendered upon. The `canvas` has a number of helpful functions to draw shapes and textures, but for now we will simply clear it. Go ahead and compile and run this code with the `cargo run` command (make sure you're in the `desktop` directory first) and assuming there are no mistakes you'll notice an application window appear... and quickly disappear. We created an SDL window, but once the `main` function concludes it is destroyed as the program ends. We can solve this by creating an infinite loop following the initialization of the SDL window, which will become the basis of our gameplay loop. Note that the code we have now needs to only run once, and should go *before* the loop begins.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 // Unchanged code omitted
 
@@ -94,7 +94,7 @@ fn main() {
 When you run it again you should notice three things. Firstly, our window remains visible! It should have the title you specified at the top, and should be an appropriate size; feel free to edit the `SCALE` variable if you dislike how it looks so far. Secondly, this program will eat up a lot of CPU usage. It should in fact max out an entire CPU core (beware if you're doing this on a single core CPU). This is because our infinite loop never sleeps, it just runs as quickly as it can forever. We'll address that in a moment. Thirdly, you'll notice that clicking the X to close the window doesn't do anything. You will need to cancel the program via Control + C on the command line (or kill your terminal program completely) to end it. This definitely won't do. Let's have the window correctly listen for the close signal to end, and while we're at it, let's add a keyboard shortcut to quit the emulator as well.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 use sdl3::event::Event;
 use sdl3::keyboard::Keycode;
@@ -134,7 +134,7 @@ This has not fixed the 100% CPU utilization however. The issue is that our emula
 One thing at a time though. Let's add a temporary `sleep` statement, just so we aren't spinning up all the fans each time we need to run a test. We'll use a 100 ms sleep time, which will reduce the CPU usage levels dramatically.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 use sdl3::event::Event;
 use sdl3::keyboard::Keycode;
@@ -170,10 +170,10 @@ fn main() {
 }
 ```
 
-That should prevent the emulator from maxing out your CPU, but sleeping for an arbitrary 100 ms is not accurate to how a real Game Boy display behaves. Despite popular belief, the Game Boy renders just shy of 60 FPS, at 59.73, so we need to figure out how to sleep for the precise amount of time such that the emulation code runs exactly sixty times per second. A simple solution would just be to sleep for 1/60 seconds (~16.667ms) each loop.
+That should prevent the emulator from maxing out your CPU, but sleeping for an arbitrary 100 ms is not accurate to how a real Game Boy display behaves. Despite popular belief, the Game Boy renders just shy of 60 FPS, at 59.73, so we need to figure out how to sleep for the precise amount of time such that the emulation code runs exactly 59.73 times per second. A simple solution would just be to sleep for 1/59.73 seconds (~16.74ms) each loop.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 use std::thread::sleep;
 use std::time::{Duration};
@@ -212,7 +212,7 @@ fn main() {
 That gets us much closer. However, this would assume that all of the event polling, emulation, and drawing to the screen (which we aren't yet doing) happens in literally no time at all. This doesn't seem terribly realistic. Instead, we should measure how long it takes to do all of those things, and then sleep for whatever time is remaining.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -248,14 +248,14 @@ fn main() {
         next_frame += frame_delay;
         if now < next_frame {
             sleep(next_frame - now);
-        } else {
+        } else if now - next_frame > Duration::from_millis(100) {
             next_frame = now;
         }
     }
 }
 ```
 
-This new sleep code has two different conditions. Firstly, if we finished quicker than our allotted time, we sleep for the remainder. If we took too long though, we move the start time for the next frame, meaning we would try and sleep a little less to make up the lost time. This, ideally, will give us an average of 60 FPS (unless you're on a very poor machine, in which case there isn't much hope for it).
+This new sleep code has three different conditions. Firstly, if we finished quicker than our allotted time, we sleep for the remainder. If we're only slightly behind, we don't sleep at all, in the hope that we can make up that last time in the next few frames, keeping our average on track. However, if we take far too long (over 100 ms), we toss away the current frame counter and start keeping track from that point forward, in order to get us back on track. This, ideally, will give us an average of 59.73 FPS (unless you're on a very poor machine, in which case there isn't much hope for it).
 
 ## Reading in a File
 

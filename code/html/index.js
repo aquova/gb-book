@@ -7,6 +7,7 @@ const SAMPLES_PER_SEC = 44100
 
 const FPS = 59.73
 const FRAME_DELAY = 1000 / FPS
+const MAX_LAG = 100
 let next_frame = 0
 let frame_timer = null
 
@@ -69,15 +70,16 @@ async function run() {
 }
 
 function mainloop(gb) {
-    run_frame(gb)
+    while (!gb.tick()) {}
     draw(gb)
+    play_audio(gb)
 
     next_frame += FRAME_DELAY
     const now = performance.now()
     let delay = 0
     if (now < next_frame) {
         delay = next_frame - now
-    } else {
+    } else if (now - next_frame > MAX_LAG) {
         next_frame = now
     }
 
@@ -86,9 +88,7 @@ function mainloop(gb) {
     }, delay)
 }
 
-function run_frame(gb) {
-    while (!gb.tick()) {}
-
+function play_audio(gb) {
     let samples = gb.get_audio()
     if (samples.length == 0) {
         return

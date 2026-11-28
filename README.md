@@ -14,6 +14,9 @@ During the 2020 pandemic lockdown, I decided to create my own Game Boy emulator 
 
 Another motivator for writing this book is I find many of the pre-existing references to be a bit too technical for beginners. Many of the most knowledgable Game Boy developers have years of experience in the field, but it can be hard to recall how little a newcomer really knows about the subject. I hope readers find this guide to be approachable at all levels, and that it is able to walk through the material without any preconceptions about what you might already know.
 
+> [!NOTE]
+> This book remains a Work in Progress. As of late 2026, I am still writing new chapters and editing old ones. If you follow along with the guide now, I believe you'll still learn quite a lot and end up with a solid project, but there are definitely both bugs and typos abound. Don't be surprised if even earlier chapters continue to be edited as time goes on.
+
 ## What you will need
 
 The only requirements to starting this book is having the necessary toolchains installed on your machine. This means you should have the [Rust Programming Language](https://www.rust-lang.org/tools/install) installed and working. Just about any text editor will work for editing Rust, but I would recommend using one with more advanced debugging features. For the desktop application, we will use the [SDL3 library](https://wiki.libsdl.org/SDL3/FrontPage) to handle the rendering and button inputs, and for the web version we will use [wasm-pack](https://github.com/rustwasm/wasm-pack) to assist with setting up the WebAssembly toolchain. These will need to be correctly installed as well.
@@ -63,6 +66,7 @@ Other tools aren't required but will greatly assist with debugging. It's recomme
 1. [APU - Setup](book/39-apu-setup.md)
 1. [APU - Fundamentals](book/40-apu-fundamentals.md)
 1. [APU - Square Wave](book/41-apu-square-wave.md)
+1. [Frontend Audio Setup](book/42-frontend-audio.md)
 
 ## Useful References
 

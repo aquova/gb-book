@@ -686,10 +686,10 @@ fn main() {
         draw_screen(&frame, &mut canvas);
 
         let now = Instant::now();
+        next_frame += frame_delay;
         if now < next_frame {
-            next_frame += frame_delay;
             sleep(next_frame - now);
-        } else {
+        } else if now - next_frame > Duration::from_millis(100) {
             next_frame = now;
         }
     }

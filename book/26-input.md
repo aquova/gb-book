@@ -254,7 +254,7 @@ impl Cpu {
 We'll begin with the `desktop` frontend. We've already been listening for keypresses here, such as for exiting the emulator when escape is pressed. Rather than add many entries into the event pump `match` statement, lets add a helper function that will check if a pressed key is one that we have an interest in, and if so, which Game Boy button that corresponds to.
 
 ```rust
-// In desktop/src/mod.rs
+// In desktop/src/main.rs
 
 use gb_core::io::Buttons;
 

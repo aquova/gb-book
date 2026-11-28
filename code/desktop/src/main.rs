@@ -93,7 +93,7 @@ fn main() {
         next_frame += frame_delay;
         if now < next_frame {
             sleep(next_frame - now);
-        } else {
+        } else if now - next_frame > Duration::from_millis(100) {
             next_frame = now;
         }
     }
