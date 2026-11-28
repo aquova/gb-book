@@ -10,8 +10,7 @@ const TAC_ENABLE_BIT: u8 = 2;
 const TIMA_COOLDOWN_OVERFLOW: u8 = 4;
 
 pub struct Timer {
-    counter: u8,
-    div: u8,
+    div: u16,
     tima: u8,
     tma: u8,
     tac: u8,
@@ -21,7 +20,6 @@ pub struct Timer {
 impl Timer {
     pub fn new() -> Self {
         Self {
-            counter: 0,
             div: 0,
             tima: 0,
             tma: 0,
@@ -35,12 +33,6 @@ impl Timer {
         let t_cycles = 4 * m_cycles;
 
         for _ in 0..t_cycles {
-            let (counter, overflow) = self.counter.overflowing_add(1);
-            self.counter = counter;
-            if !overflow {
-                continue;
-            }
-
             let old_bit = self.tima_status();
             self.div = self.div.wrapping_add(1);
             let new_bit = self.tima_status();
@@ -66,7 +58,7 @@ impl Timer {
 
     pub fn read_timer(&self, addr: u16) -> u8 {
         match addr {
-            DIV => self.div,
+            DIV => ((self.div & 0xFF00) >> 8) as u8,
             TIMA => self.tima,
             TMA => self.tma,
             TAC => self.tac,

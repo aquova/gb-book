@@ -35,7 +35,7 @@ Bits 1-0 : Clock Select - These two bits determine at which rate the TIMA regist
 For example: A value of 0b101 would cause the TIMA register to be incremented every 16 T-cycles.
 ```
 
-To summarize, there are four different timer registers, DIV, TIMA, TMA, and TAC, which are stored as a byte each between 0xFF04-0xFF07 respectively. DIV increases by one every 256 cycles, which forms the backbone for when the other registers update, and is reset to 0 if ever written to. TIMA also updates whenever DIV does, but operates based on the settings stored in the TAC register and when overflows is reset to the value stored in the TMA register. It sounds complicated on paper, but isn't too complex when laid out.
+To summarize, there are four different timer registers, DIV, TIMA, TMA, and TAC, which are stored as a byte each between 0xFF04-0xFF07 respectively. DIV is a bit unusual, as what is seen is RAM is just the upper byte of a 16-bit value kept by the timer itself. This hidden value increases every cycle, which gives DIV the appearance of increasing every 256 cycles. This forms the backbone for when the other registers update, and is reset to 0 if ever written to. TIMA also updates whenever DIV does, but operates based on the settings stored in the TAC register and when overflows is reset to the value stored in the TMA register. It sounds complicated on paper, but isn't too complex when laid out.
 
 ## M-Cycles vs T-Cycles
 
@@ -54,8 +54,7 @@ pub const TMA: u16      = 0xFF06;
 pub const TAC: u16      = 0xFF07;
 
 pub struct Timer {
-    counter: u8,
-    div: u8,
+    div: u16,
     tima: u8,
     tma: u8,
     tac: u8,
@@ -65,7 +64,6 @@ pub struct Timer {
 impl Timer {
     pub fn new() -> Self {
         Self {
-            counter: 0,
             div: 0,
             tima: 0,
             tma: 0,
@@ -76,7 +74,7 @@ impl Timer {
 }
 ```
 
-We have a `u8` value for each of the four registers -- DIV, TIMA, TMA, and TAC -- along with constants defining each of their memory addresses. There are also two other `u8` member variables, whose existence is mentioned in the quoted section above. The `DIV` register only increases once every 256 cycles, the progress of which we will store in the `counter` variable.
+We have a `u8` value for three of the four registers -- TIMA, TMA, and TAC -- with DIV getting a `u16`. Along this are constants defining each of their memory addresses. There are also two other `u8` member variables, whose existence is mentioned in the quoted section above.
 
 Next, we'll add some simple API to query our `Timer` object for the register values. This will look very similar to our many RAM read/write functions.
 
@@ -88,7 +86,7 @@ Next, we'll add some simple API to query our `Timer` object for the register val
 impl Timer {
     pub fn read_timer(&self, addr: u16) -> u8 {
         match addr {
-            DIV => self.div,
+            DIV => ((self.div & 0xFF00) >> 8) as u8,
             TIMA => self.tima,
             TMA => self.tma,
             TAC => self.tac,
@@ -117,11 +115,11 @@ impl Timer {
 }
 ```
 
-Most of this is pretty self-explanatory, and nothing we haven't seen before. The one exception is when we write to the `TIMA` register. In that case, we also reset the mysterious `tima_cooldown` variable to zero. We'll discuss the exact purpose of it in a moment, but as the name implies, it's a companion variable to `tma`.
+Most of this is pretty self-explanatory, and nothing we haven't seen before. The two exceptions are writing to the `TIMA` register and reading from `DIV`. For `TIMA`, we also reset the mysterious `tima_cooldown` variable to zero. We'll discuss the exact purpose of it in a moment, but as the name implies, it's a companion variable to `tma`. `DIV` works as we described earlier, where it gets read as the upper byte of an internal 16-bit value.
 
 ### Timer Ticking
 
-Onto the main function of the struct, yet another `tick` function. Here, we accept the number of cycles that have elapsed as a paraamter (which should give a hint as to where this function will be hooked in). For each cycle, we'll need to increment the counter, checking if it has overflowed. Only during an overflow are our registers affected, so we can bail early if not.
+Onto the main function of the struct, yet another `tick` function. Here, we accept the number of cycles that have elapsed as a paraamter (which should give a hint as to where this function will be hooked in).
 
 ```rust
 // In timer.rs
@@ -133,11 +131,6 @@ impl Timer {
         let mut interrupt = false;
         let t_cycles = 4 * m_cycles;
         for _ in 0..t_cycles {
-            let (counter, overflow) = self.counter.overflowing_add(1);
-            self.counter = counter;
-            if !overflow {
-                continue;
-            }
             // TODO
         }
 
@@ -146,9 +139,9 @@ impl Timer {
 }
 ```
 
-As I mentioned above, the timer needs to operate on a T-Cycle basis. Just as we did for the PPU modes, we'll pass in the M-Cycle value as an input, but multiply it by four to get the T-Cycle count. This means that for every call of the `tick` function, the counter will increase four times for every M-Cycle that passes.
+As I mentioned above, the timer needs to operate on a T-Cycle basis. Just as we did for the PPU modes, we'll pass in the M-Cycle value as an input, but multiply it by four to get the T-Cycle count. This means that for every call of the `tick` function, all of our timer registers will be processed four times for every M-Cycle that passes.
 
-Let's now describe now what happens to each of the four registers. `DIV` is the easiest to understand. Now that the `counter` has overflowed, it simply increases by one, although we need to take care to allow it to wrap around if it too needs to overflow. `TMA` and `TAC` too are fairly simple to implement, as they don't increase alongside the counter. Instead, they simply hold values that will be used when calculating the advance of the fourth, and most complicated, register -- `TIMA`.
+Let's now describe now what happens to each of the four registers. `DIV` is the easiest to understand, it simply increases by one -- although we need to take care to allow it to wrap around if it needs to overflow. `TMA` and `TAC` too are fairly simple to implement, although they don't increase every cycle. Instead, they simply hold values that will be used when calculating the advance of the fourth, and most complicated, register -- `TIMA`.
 
 ### TAC
 
@@ -202,12 +195,6 @@ impl Timer {
         let t_cycles = 4 * m_cycles;
 
         for _ in 0..t_cycles {
-            let (counter, overflow) = self.counter.overflowing_add(1);
-            self.counter = counter;
-            if !overflow {
-                continue;
-            }
-
             let old_bit = self.tima_status();
             self.div = self.div.wrapping_add(1);
             let new_bit = self.tima_status();
@@ -240,12 +227,6 @@ impl Timer {
         let t_cycles = 4 * m_cycles;
 
         for _ in 0..t_cycles {
-            let (counter, overflow) = self.counter.overflowing_add(1);
-            self.counter = counter;
-            if !overflow {
-                continue;
-            }
-
             let old_bit = self.tima_status();
             self.div = self.div.wrapping_add(1);
             let new_bit = self.tima_status();
